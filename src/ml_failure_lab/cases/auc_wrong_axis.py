@@ -15,12 +15,14 @@ def fixture() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     Column 0 is P(class 0), column 1 is P(class 1); they sum to 1 per row.
     """
     labels = np.array([0, 0, 1, 1])
-    scores = np.array([
-        [0.9, 0.1],
-        [0.8, 0.2],
-        [0.2, 0.8],
-        [0.1, 0.9],
-    ])
+    scores = np.array(
+        [
+            [0.9, 0.1],
+            [0.8, 0.2],
+            [0.2, 0.8],
+            [0.1, 0.9],
+        ]
+    )
     return scores, labels, labels
 
 
