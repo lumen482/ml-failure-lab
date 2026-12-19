@@ -9,7 +9,7 @@ accuracy looks perfect. The correction picks the positive-class column first.
 import numpy as np
 
 
-def fixture() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def fixture() -> tuple[np.ndarray, np.ndarray]:
     """Two-class scores as an (n, 2) matrix, plus the true labels.
 
     Column 0 is P(class 0), column 1 is P(class 1); they sum to 1 per row.
@@ -23,7 +23,7 @@ def fixture() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             [0.1, 0.9],
         ]
     )
-    return scores, labels, labels
+    return scores, labels
 
 
 def auc_from_scores(scores: np.ndarray, labels: np.ndarray) -> float:
@@ -59,6 +59,12 @@ def auc_positive_class(scores: np.ndarray, labels: np.ndarray) -> float:
     return auc_from_scores(scores[:, 1], labels)
 
 
+def accuracy_at(scores: np.ndarray, labels: np.ndarray, threshold: float = 0.5) -> float:
+    """Share of records whose thresholded score matches the label."""
+    predicted = (np.asarray(scores, dtype=float) >= threshold).astype(int)
+    return float(np.mean(predicted == np.asarray(labels)))
+
+
 def check_axis(scores: np.ndarray, labels: np.ndarray) -> None:
     """Raise when the reported AUC comes from the averaged matrix."""
     averaged = auc_averaged_over_columns(scores, labels)
@@ -72,7 +78,7 @@ def check_axis(scores: np.ndarray, labels: np.ndarray) -> None:
 
 
 def run() -> dict:
-    scores, labels, _ = fixture()
+    scores, labels = fixture()
 
     averaged = auc_averaged_over_columns(scores, labels)
     corrected = auc_positive_class(scores, labels)
@@ -93,8 +99,15 @@ def run() -> dict:
             "Averaging over axis 1 mixes the two class probabilities, and because they sum "
             "to 1 every record collapses to 0.5, so all records tie and AUC is exactly 0.5 "
             "-- indistinguishable from random ranking, while accuracy at a 0.5 threshold "
-            "still looks perfect. Selecting column 1 first preserves the ranking and gives "
+            "is a plausible-looking 50%. Selecting column 1 first preserves the ranking and gives "
             "AUC 1.0 for this perfectly separated fixture."
+        ),
+        "where_it_happens": (
+            "The usual shape in real code is `roc_auc_score(y, model.predict_proba(X))`: "
+            "predict_proba returns (n, 2) and the metric wants one score per record, so passing "
+            "it whole either raises or, after an accidental `.mean(axis=1)`, silently ranks on a "
+            "number that is not a probability. The same happens with a softmax output of a "
+            "binary classifier, or a DataFrame of per-class columns reduced with `.mean(axis=1)`."
         ),
         "limitation": (
             "The fixture is perfectly separable, so the corrected AUC is 1.0 and the gap is "
@@ -106,7 +119,7 @@ def run() -> dict:
 
 
 def verify(approach: str) -> None:
-    scores, labels, _ = fixture()
+    scores, labels = fixture()
 
     if approach == "bad":
         check_axis(scores, labels)
